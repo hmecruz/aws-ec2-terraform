@@ -1,96 +1,63 @@
-# Terraform AWS EC2 Instance
+# EC2 Instance with Terraform
 
-This project provisions a minimal EC2 instance on AWS using Terraform.
+Terraform configuration for one small EC2 instance on AWS, reachable over SSH, with a key pair generated at apply
+time.
 
-It includes:
-- A security group that allows SSH (port 22) and HTTPS (port 443)
-- A generated SSH key pair using the `tls` provider
-- A `t3.micro` EC2 instance running Amazon Linux 2023
-- Output of the instance public IP and the private key
+![Terraform](https://img.shields.io/badge/Terraform-844FBA?logo=terraform&logoColor=white)
+![AWS](https://img.shields.io/badge/AWS-EC2-FF9900)
+![Amazon Linux](https://img.shields.io/badge/Amazon%20Linux-232F3E)
 
----
+## About
 
-## ✅ Prerequisites
+A minimal, repeatable setup for a personal server in the cloud: one command creates it, one command removes it.
+Region `eu-west-3` (Paris). Personal project, 2025.
 
-- [Terraform](https://developer.hashicorp.com/terraform/downloads)
-- An AWS account with programmatic access
+## How it works
 
----
-
-## 🔐 Environment Setup
-
-Create a `.env` file in your project directory with the following:
-
-```bash
-export AWS_ACCESS_KEY_ID="your-access-key"
-export AWS_SECRET_ACCESS_KEY="your-secret-key"
-export AWS_DEFAULT_REGION="eu-west-3"
+```mermaid
+flowchart LR
+    K[tls_private_key] --> P[aws_key_pair]
+    P --> I[aws_instance]
+    G[aws_security_group] --> I
 ```
 
-Then run:
+| Resource | Configuration |
+|---|---|
+| `aws_instance` | `t3.micro`, the Amazon Linux AMI set in `main.tf`, a public IP and a 10 GiB gp3 root volume; CPU credits set to `unlimited` |
+| `aws_security_group` | inbound SSH (22) and HTTPS (443) from a single IP address; all outbound traffic allowed |
+| `tls_private_key`, `aws_key_pair` | a new 4096-bit RSA key, registered in AWS as `terraform-generated-key` |
 
-```bash
-source .env
-```
+The private key is exported as the sensitive output `private_key_pem`.
 
----
+> [!NOTE]
+> With `cpu_credits = "unlimited"`, a busy t3 instance can bill for extra CPU credits.
 
-## 🚀 Deploy Infrastructure
+## Getting started
 
-1. Initialize Terraform:
+### Prerequisites
+
+- Terraform and an AWS account with programmatic access
+
+### Run
+
+1. In `main.tf`, set the security group's VPC id and the `/32` address in its two inbound rules to your own.
+2. Export your credentials (keep them in a `.env` file, which git ignores):
+
+   ```bash
+   export AWS_ACCESS_KEY_ID="..."
+   export AWS_SECRET_ACCESS_KEY="..."
+   ```
+
+3. Create the instance and connect:
 
    ```bash
    terraform init
-   ```
-
-2. Apply the plan:
-
-   ```bash
    terraform apply
-   ```
-
-   Confirm with `yes` when prompted.
-
----
-
-## 🔑 Connect via SSH
-
-1. Export the private key:
-
-   ```bash
    terraform output -raw private_key_pem > ec2_instance.pem
    chmod 400 ec2_instance.pem
+   ssh -i ec2_instance.pem ec2-user@<public IP>     # the IP is shown in the EC2 console
    ```
 
-2. Find the instance public IP:
+4. Remove everything when you're done: `terraform destroy`.
 
-   ```bash
-   terraform output instance_public_ip
-   ```
-
-3. Connect:
-
-   ```bash
-   ssh -i ec2_instance.pem ec2-user@<public-ip>
-   ```
-
----
-
-## 📂 Terraform Files
-
-- `main.tf`: EC2 instance and security group definition
-- `key_pair.tf`: SSH key pair creation
-- `outputs.tf`: Useful output values (e.g., IP address, private key)
-
----
-
-## 🧹 Cleanup
-
-To destroy all resources:
-
-```bash
-terraform destroy
-```
-
----
-
+The key file, the Terraform state and `.env` are all in `.gitignore`.
